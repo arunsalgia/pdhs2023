@@ -584,7 +584,7 @@ async function mailInfo(email, header, family, member) {
 }
 
 
-router.get('/sendinfo_org', async function (req, res, next) {
+router.get('/sendinfo', async function (req, res, next) {
   setHeader(res);
   var {myData } = req.params;
   var isValid = false;
@@ -735,7 +735,7 @@ router.get('/sendinfo_org', async function (req, res, next) {
 });
 
 
-router.get('/sendinfo', async function (req, res, next) {
+router.get('/sendinfo_org', async function (req, res, next) {
   setHeader(res);
   var {myData } = req.params;
   var isValid = false;
