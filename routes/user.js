@@ -319,7 +319,7 @@ router.get('/padmavatimata/:myData', async function (req, res, next) {
   sendok(res, {user: myMem, admin: myAdmin, isMember: isMember, userName: userName, smsImplemented: SMSIMPLEMENTED});
 
 	// Make logger entry of use login.
-   if ((LOG_LOGINLOGOUT) || (!isMember)){
+   if ((LOG_LOGIN) || (!isMember)){
 		 console.log('Making log for login');
       let myLogRec = new M_PrwsLog();
       myLogRec.date = new Date();
@@ -354,7 +354,7 @@ router.get('/logout/:myData', async function (req, res, next) {
 	console.log(myData);
 	myData = JSON.parse(myData);
 	
-	if ((LOG_LOGINLOGOUT) || (myData.mid === 0)) {
+	if ((LOG_LOGOUT) || (myData.mid === 0)) {
 		// Make logger entry of use login.
 		console.log('making log entry for logout');
 		let myLogRec = new M_PrwsLog();
@@ -571,16 +571,13 @@ async function mailInfo(email, header, family, member) {
 		<h4 style="text-align: left;"><strong>Dear Member,</strong></h4>
 
 		<p>Greetings from Pratapgarh Rajasthan Welfare Samiti</p>
-		<p>Here are the details of your family. If any changes required login to PRWS web site www.prws.in and apply for changes. Member can login using registered mobile number or email. OTP will be sent to the registered email</p>
+		<p>Here are the details of your family. If any changes required login to PRWS web site www.pjym.in and apply for changes. Member can login using registered mobile number or email. OTP will be sent to the registered email</p>
 		<pre>${family}</pre>
 		<pre>${member}</pre>
 		<p><span style="text-align: left;"><strong>for Pratapgarh Rajasthan Welfare Samiti</strong></span></p>
 		</div>`
-		
-        //console.log(email);
-        //email = 'atul@salgia.in';
-        
-	    let resp = await sendCricHtmlMail(email, header, htmlText);
+
+	let resp = await sendCricHtmlMail(email, header, htmlText);
 }
 
 async function sendinfo_to_family(myHod, allMembers, sendInfoMail) {

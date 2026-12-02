@@ -704,7 +704,8 @@ nonHumad: 'NonHumad'
 
 ELIGIBLEMARRIAGEYEARS = 21;
 
-LOG_LOGINLOGOUT =  false;
+LOG_LOGIN	 = true;
+LOG_LOGOUT = false;
 
 OTP_LENGTH=4
 
