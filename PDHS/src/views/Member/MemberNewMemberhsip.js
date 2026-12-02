@@ -164,8 +164,8 @@ export default function MemberNewMemberhsip() {
 	const [relation, setRelation] = useState("Son");
 	const [emsStatus, setEmsStatus] = useState("Unmarried");
 	const [bloodGroup, setBloodGroup] = useState("O+");
-	const [dob, setDob] = useState(moment(MIN_DATE));
-  const [dom, setDom] = useState(moment(MIN_DATE)); 
+	const [dob, setDob] = useState(moment(new Date(2020, 1, 1)));
+  const [dom, setDom] = useState(moment(new Date(2020, 1, 1))); 
 	const [emurAddr10, setEmurAddr10] = useState("");
 	const [persMobile1, SetPersMobile1] = useState("");
 	const [persMobile2, SetPersMobile2] = useState("");
@@ -188,7 +188,7 @@ export default function MemberNewMemberhsip() {
    
 	// permission for samaj membership
 	const [prwsMembershipAllowed, setPrwsMembershipAllowed] = useState(true);
-	const [pjymMembershipAllowed, setPjymMembershipAllowed] = useState(false);
+	const [pjymMembershipAllowed, setPjymMembershipAllowed] = useState(true);
 	const [humadMembershipAllowed, setHumadMembershipAllowed] = useState(true);
 	
 	
@@ -287,11 +287,11 @@ function checkMembershipEligibility(myCaste, mySubCaste, myVillage, myCity, myDo
 	//if (!prws) setPrwsMembership(false);
   //setPrwsMembershipAllowed(prws);
 	
-	if (!pjym) setPjymMembership(false);
-	setPjymMembershipAllowed(pjym);
+	//if (!pjym) setPjymMembership(false);
+	//setPjymMembershipAllowed(pjym);
 	
-	if (!humad) setHumadMembership(false);
-	setHumadMembershipAllowed(humad);
+	//if (!humad) setHumadMembership(false);
+	//setHumadMembershipAllowed(humad);
 }
 
 
@@ -302,6 +302,9 @@ async function handleNewMembership() {
 	 //else if ((!pjymMembership) && (!prwsMembership) && (!humadMembership)) myErr = -1003;	
 	 else if (emurAddr1 === "")  myErr = -1004;
 	 else if ((emurPinCode <= 110000) || (emurPinCode >= 860000)) myErr = -1005;	
+	 else if ( indian &&(persEmail1 == "") && (persEmail2 == "") && (persMobile1 == "") && (persMobile2 == "")) myErr = -1006
+	 else if ( !indian && (persEmail1 == "") && (persEmail2 == "")) myErr = -1007
+		 
 	setRegisterStatus(myErr);
 	if (myErr !== 0)
 		return;
@@ -401,6 +404,12 @@ async function handleNewMembership() {
 				break;
 			case -1005:
 				myMsg = `Invalid Pin Code`;
+				break;
+			case -1006:
+				myMsg = `At least 1 email or mobile required (for login facility)`;
+				break;
+			case -1007:
+				myMsg = `At least 1 email required (for login facility)`;
 				break;
 			default:
           myMsg = "";

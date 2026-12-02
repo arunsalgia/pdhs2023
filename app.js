@@ -407,7 +407,7 @@ ApplicationSchema = mongoose.Schema({
 	comments: String,
 	newHid: Number,
 	newHodMid: Number,
-	approvalStatus: [{sequence: Number, owner: String, status: String, date: Date, approvalName: String, approvalMid: Number, comments: String}],
+	approvalStatus: [{sequence: Number, owner: String, status: String, date: Date, approvalName: String, approvalMid: Number, membership: String, comments: String}],
 	lockInfo: {isLocked: Boolean, lockedBy: String, applicationId: String, remarks: String}
 });
 

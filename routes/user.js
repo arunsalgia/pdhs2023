@@ -583,13 +583,176 @@ async function mailInfo(email, header, family, member) {
 	    let resp = await sendCricHtmlMail(email, header, htmlText);
 }
 
+async function sendinfo_to_family(myHod, allMembers, sendInfoMail) {
+	var familyInfo='';
+	var memDetails = '';
+
+	sendInfoMail = sendInfoMail.toLowerCase();
+	
+		// Generate family infomation details
+	familyInfo += `${HPS}${EQSTR} Family details\n\n${HPE}`;
+	familyInfo += `Gotra  : ${myHod.gotra}\n`;
+	familyInfo += `Village: ${myHod.village}\n`;
+	familyInfo += `Caste  : ${(myHod.caste === 'Humad') ? (myHod.subCaste + " ") : "" } ${myHod.caste}\n`;
+	familyInfo += `Address: ${myHod.resAddr1}\n`;
+	if (myHod.resAddr2 !==  '') familyInfo += `         ${myHod.resAddr2}\n`;
+	if (myHod.resAddr3 !==  '') familyInfo += `         ${myHod.resAddr3}\n`;
+	if (myHod.resAddr4 !==  '') familyInfo += `         ${myHod.resAddr4}\n`;
+	if (myHod.resAddr5 !==  '') familyInfo += `         ${myHod.resAddr5}\n`;
+	if (myHod.resAddr6 !==  '') familyInfo += `         ${myHod.resAddr6}\n`;
+	familyInfo += `Suburb : ${myHod.suburb}\n`;
+	familyInfo += `Pin    : ${myHod.pinCode}\n`;
+	familyInfo += `Dist   : ${myHod.district}\n`;
+	familyInfo += `Div    : ${myHod.division}\n`;
+
+	familyInfo += `City   : ${myHod.city}\n`;
+	familyInfo += `State  : ${myHod.state}\n`;
+	familyInfo += `Country: ${(myHod.indianResident) ? 'India' : 'No'}\n`;
+	familyInfo += '\n';
+	//console.log(familyInfo);
+        
+	// Now prepare data for all the individual members 
+	//console.log(allMembers.length);
+	for(var m = 0; m < allMembers.length; ++m) {
+		let myMember = allMembers[m];
+		if ((myMember.mid % 1000) >= 50)  continue;	// To members above 50 not to be sent
+			
+		//console.log(myMember.hid, myMember.mid);
+		var myEmail = dbdecrypt(myMember.email);
+		memDetails += `${HPS}${EQSTR} Member: ${getMemberName(myMember, true)}\n\n${HPE}`;          
+		memDetails += `Relation   : ${myMember.relation}\n`;
+		memDetails += `DateOfBirth: ${getDate(myMember.dob)}\n`;
+		memDetails += `Gender     : ${myMember.gender}\n`;
+		memDetails += `Blood Group: ${myMember.bloodGroup}\n`;
+		memDetails += `Marital Sts: ${myMember.emsStatus}\n`;
+		if (myMember.emsStatus.toUpperCase() === 'MARRIED')  {   // mrrried
+				var mySpouse = allMembers.find(x => x.mid === myMember.spouseMid);
+				if (!mySpouse) mySpouse = memberGetByMidOne(myMember.spouseMid);
+				memDetails += `Spouse     : ${getMemberName(mySpouse, true)}\n`;
+				memDetails += `Marr. Date : ${getDate(myMember.dob)}\n`;
+		}
+		else {
+				memDetails += `Spouse     :\n`;
+				memDetails += `Marr. Date :\n`;
+		}		
+		
+		memDetails += `Mobile1    : ${myMember.mobile}\n`;
+		memDetails += `Mobile2    : ${myMember.mobile1}\n`;
+		memDetails += `Email1     : ${dbdecrypt(myMember.email)}\n`;
+		memDetails += `Email2     : ${dbdecrypt(myMember.email1)}\n`;
+		memDetails += `Education  : ${myMember.education}\n`;
+		memDetails += `Edu.Level  : ${myMember.educationLevel}\n`;
+		memDetails += `Edu.Cat.   : ${myMember.educationCategory}\n`;
+		memDetails += `Edu.Field  : ${myMember.educationField}\n`;
+		memDetails += `Office     : ${myMember.officeName}\n`;
+		memDetails += `Office.Addr: ${myMember.officeAddr}\n`;
+		memDetails += `Office. Ph.: ${myMember.officePhone}\n`;
+		memDetails += `PRWS Menber: ${(myMember.prwsMember) ? 'Yes' : 'No' }\n`;
+		memDetails += `HumadMenber: ${(myMember.humadMember) ? 'Yes' : 'No' }\n`;
+		memDetails += `PJYM Menber: ${(myMember.pjymMember) ? 'Yes' : 'No' }\n`;
+	
+		memDetails += '\n';
+	}
+        
+	// Now data is ready
+	//for(var m = 0; m < allMembers.length; ++m) {
+	for(var m = 0; m < allMembers.length; ++m) {
+		var myEmail = '';
+		
+		//console.log(`sendInfoMail is ${sendInfoMail}`);
+		if (sendInfoMail === 'yes')
+			 myEmail = dbdecrypt(allMembers[m].email);
+		else if (sendInfoMail === 'no')
+			myEmail = '-';
+		else
+			 myEmail = sendInfoMail.toLowerCase();
+		//console.log(`myEmail is ${myEmail}`);
+		
+		
+		if (myEmail === "-") {
+				console.log(allMembers[m].hid, allMembers[m].mid, 'Blank email in db');            
+		}
+		else {
+				console.log(allMembers[m].hid, allMembers[m].mid, myEmail);
+				await mailInfo(myEmail, PRWSMAILHEADER.memberInfo, familyInfo, memDetails);
+		}
+	}
+	console.log('All Done');
+	return 
+
+}
 
 router.get('/sendinfo', async function (req, res, next) {
   setHeader(res);
   var {myData } = req.params;
   var isValid = false;
+	let allMembers = [];   // Will get members family by family
 
+	let allHod = await M_Hod.find({active: true}).sort({hid: 1})
+	sendok(res, `Total HODs ${allHod.length}`);
+
+	// Get the Start Hid and End Hid
+	var tmp = await M_Setting.findOne({label: LABELS.sendInfoStartHid});
+	var StartHid = Number(tmp.value);
+	var tmp = await M_Setting.findOne({label: LABELS.sendInfoEndHid});
+	var EndHid = Number(tmp.value);
+
+	// Get mail Id Yes, No, specific email id
+	tmp = await M_Setting.findOne({label: LABELS.sendInfoMail});
+	var sendInfoMail = tmp.value.toLowerCase();
+
+	for(var i=0; i< allHod.length; ++i) {
+			var myHod = allHod[i];
+			if ((myHod.hid < StartHid) || (myHod.hid > EndHid)) continue;
+
+			// Now prepare data for all the manager 
+			allMembers = await memberGetByHidMany(myHod.hid);
+			await sendinfo_to_family(myHod, allMembers, sendInfoMail)
+	}
+ 
+	console.log('All family send info Done');
+	return 
+});
+
+router.get('/sendinfo/:startHid/:endHid', async function (req, res, next) {
+  setHeader(res);
+	var {startHid, endHid } = req.params;
+	let allMembers = [];   // Will get members family by family
+
+	let allHod = await M_Hod.find({active: true}).sort({hid: 1})
+	sendok(res, `Total HODs ${allHod.length}`);
+
+	// Get the Start Hid and End Hid
+	var startHid = Number(startHid);
+	var endHid = Number(endHid);
+
+	// Get mail Id Yes, No, specific email id
+	tmp = await M_Setting.findOne({label: LABELS.sendInfoMail});
+	var sendInfoMail = tmp.value.toLowerCase();
+
+	for(var i=0; i< allHod.length; ++i) {
+			var myHod = allHod[i];
+			if ((myHod.hid < startHid) || (myHod.hid > endHid)) continue;
+
+			// Now prepare data for all the manager 
+			allMembers = await memberGetByHidMany(myHod.hid);
+			await sendinfo_to_family(myHod, allMembers, sendInfoMail)
+	}
+ 
+	console.log('All family send info Done');
+	return 
+});
+
+
+router.get('/sendinfo_org', async function (req, res, next) {
+  setHeader(res);
+  var {myData } = req.params;
+  var isValid = false;
+
+		
     let allHod = await M_Hod.find({active: true}).sort({hid: 1})
+		sendok(res, `Total HODs ${allHod.length}`);
+
     let allMembers = [];   // Will get members family by family
 
     // Get the Start Hid and End Hid
@@ -637,6 +800,9 @@ router.get('/sendinfo', async function (req, res, next) {
         for(var m = 0; m < allMembers.length; ++m) {
         //for(var m = 0; m < 1; ++m) {
           let myMember = allMembers[m];
+					// To members above 50 not to be sent
+					if ((myMember.mid % 1000) >= 50)  contiue;
+					
           //console.log(myMember.hid, myMember.mid);
           var myEmail = dbdecrypt(myMember.email);
           memDetails += `${HPS}${EQSTR} Member: ${getMemberName(myMember, true)}\n\n${HPE}`;
@@ -704,7 +870,10 @@ router.get('/sendinfo', async function (req, res, next) {
             }
         }
     }
-    return sendok(res, `Total HODs ${allHod.length}`);
+    
+		//sendok(res, `Total HODs ${allHod.length}`);
+		console.log('All Done');
+		return 
     console.log('Why here');
     
     
@@ -733,6 +902,8 @@ router.get('/sendinfo', async function (req, res, next) {
 
 
 });
+
+
 function sendok(res, usrmgs) { res.send(usrmgs); }
 function senderr(res, errcode, errmsg) { res.status(errcode).send({error: errmsg}); }
 function setHeader(res) {

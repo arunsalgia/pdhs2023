@@ -473,13 +473,13 @@ export default function Application(props) {
 	}
 	
 	function handleApplictionEditBack(sts) {
-		//console.log(sts);
+		console.log(sts);
 		if ( (sts.status == STATUS_INFO.SUCCESS) || (sts.status == STATUS_INFO.ERROR) ) {
 			if ((sts.msg !== "") && (sts.status === STATUS_INFO.ERROR)) showError(sts.msg); 
 			else if ((sts.msg !== "") && (sts.status === STATUS_INFO.SUCCESS)) showSuccess(sts.msg); 
-			//console.log(sts.applicationRec);
-			//var tmp = [sts.applicationRec].concat(applicationArray.filter(x => x.id !== applicationRec.id));
-			//setApplicationArray(lodashReverse(lodashSortBy(tmp, 'id')));
+			console.log(sts.applicationRec);
+			var tmp = [sts.applicationRec].concat(applicationArray.filter(x => x.id !== applicationRec.id));
+			setApplicationArray(lodashReverse(lodashSortBy(tmp, 'id')));
 		}
 		else {
 			console.log("Yaha kaise aaya");

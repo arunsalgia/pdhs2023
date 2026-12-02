@@ -42,12 +42,11 @@ async function addApplication(hodmid, editor_mid, appData, appDesc, appOwner, au
 	 var myAppData = JSON.parse(appData);
    while (SEM_ENTERED === 1)  ;             // Wait for other to complete the task
    SEM_ENTERED = 1;
-   console.log("Set the flag to 1");
    if (hodmid != 0) {
         var myCheck = await check_hod_applock(Math.floor(hodmid / FAMILYMF));
         console.log(myCheck);
         if (myCheck != 0) {
-          // application already pending from this familys
+          // application already pending from this family
           console.log("Application pending");
           SEM_ENTERED = 0;
           return null;
@@ -98,15 +97,16 @@ async function addApplication(hodmid, editor_mid, appData, appDesc, appOwner, au
 		aRec.approvalStatus = [];
 		// First Add for PRWS
 		aRec.approvalStatus.push({
-			sequence: 1, 
+			sequence: 0, 
 			owner: OWNER.prws, 
 			status: APPLICATIONSTATUS.pending, 
 			date: new Date(), 
 			approvalName: "", 
 			approvalMid: 0,
+			membership: "-",
 			comments: ""
 		});
-		// Now add for PJYm. Auto reject if membership not requested
+		// Now add for PJYM. Auto reject if membership not requested
 		aRec.approvalStatus.push({
 			sequence: 1, 
 			owner: OWNER.pjym, 
@@ -114,6 +114,7 @@ async function addApplication(hodmid, editor_mid, appData, appDesc, appOwner, au
 			date: new Date(), 
 			approvalName: (myAppData.pjymMembership) ? "" : "Auto approval. PJYM membership not requested", 
 			approvalMid: 0,
+			membership: "-",
 			comments: ""
 		});
 		// Now add for Humad. Auto reject if membership not requested
@@ -124,6 +125,7 @@ async function addApplication(hodmid, editor_mid, appData, appDesc, appOwner, au
 			date: new Date(), 
 			approvalName: (myAppData.humadMembership) ? "" : `Auto approval. Humad membership not requested`, 
 			approvalMid: 0,
+			membership: "-",
 			comments: ""
 		});
 	}
@@ -134,7 +136,7 @@ async function addApplication(hodmid, editor_mid, appData, appDesc, appOwner, au
 	
 	aRec.id = (tmp.length > 0) ? tmp[0].id + 1 : baseid + 1;
 	
-   //console.log(aRec);
+  //console.log(aRec);
 	await aRec.save();
 
 	// First find out if application is admin....
@@ -161,21 +163,20 @@ async function addApplication(hodmid, editor_mid, appData, appDesc, appOwner, au
 	await myLogRec.save();
 
 	
-   if (autoReject !== "") {
-      myLogRec = new M_PrwsLog();
-      myLogRec.date = justNow;
-      myLogRec.mid = (editorHodRec) ? editorHodRec.mid : Number(editor_mid) ;
-      myLogRec.name = (editorHodRec) ? getMemberName(editorHodRec, Number(editor_mid)) : 'Guest';
-      myLogRec.desc = "Application " + aRec.id + " auto rejected by system "  + " for \"" + autoReject + "\"" ;
-      myLogRec.isAdmin = isAdmin;
-      myLogRec.action = appDesc;
-      myLogRec.data = JSON.stringify(aRec);
-      myLogRec.referenceId = aRec.id;
-      myLogRec.status = true;
-      await myLogRec.save();
-      console.log(myLogRec); 
-      
-   } 
+	if (autoReject !== "") {
+		myLogRec = new M_PrwsLog();
+		myLogRec.date = justNow;
+		myLogRec.mid = (editorHodRec) ? editorHodRec.mid : Number(editor_mid) ;
+		myLogRec.name = (editorHodRec) ? getMemberName(editorHodRec, Number(editor_mid)) : 'Guest';
+		myLogRec.desc = "Application " + aRec.id + " auto rejected by system "  + " for \"" + autoReject + "\"" ;
+		myLogRec.isAdmin = isAdmin;
+		myLogRec.action = appDesc;
+		myLogRec.data = JSON.stringify(aRec);
+		myLogRec.referenceId = aRec.id;
+		myLogRec.status = true;
+		await myLogRec.save();
+		console.log(myLogRec); 
+	} 
 	 console.log(editHod);
    if (famHid !== editHod)
    if (editHod != 0) {
@@ -200,7 +201,6 @@ async function addApplication(hodmid, editor_mid, appData, appDesc, appOwner, au
     console.log(myMsg);
    }
 		
-   console.log("Job done. Clearing flag");
    SEM_ENTERED = 0;     // done
    return aRec;
 }
@@ -296,6 +296,239 @@ router.get('/get/:id', async function (req, res) {
 	sendok(res, myData);
 });		
 
+async function makeMember() {
+
+}
+
+async function handle_guest_approve_reject(res, isApprove, aRec, adminMid, comments) {
+	console.log(aRec.approvalStatus);
+	
+	var allDone = false;
+	var adminRec = await memberGetByMidOne(Number(adminMid));	
+	var adminName = getMemberName(adminRec, false);
+	var logMsg = '';
+	var logMsg1 = '';
+	var logMsg2 = '';
+	var idx = 0;
+	var currOwner = aRec.owner;
+	var currMembership = '';
+	if (isApprove) {
+		// Approved by admin
+		var ppp = comments.split("ARUNSALGIA");
+		currMembership = ppp[1];  // actual comments
+		comments = ppp[2];  			// actual comments
+	}
+	
+	
+	// Find out which owner approved / rejected it. i.e. PRWS / PJUM / Humad
+	for(idx =0; idx < aRec.approvalStatus.length; ++idx) {
+		if (aRec.approvalStatus[idx].owner === aRec.owner) break;
+	}
+	console.log(idx);
+	aRec.approvalStatus[idx].approvalMid =  adminRec.mid;
+	aRec.approvalStatus[idx].approvalName = getMemberName(adminRec, false);
+	aRec.approvalStatus[idx].status = (isApprove) ? APPLICATIONSTATUS.approved : APPLICATIONSTATUS.rejected;
+	aRec.approvalStatus[idx].date = new Date();
+	aRec.approvalStatus[idx].membership = currMembership;
+	aRec.approvalStatus[idx].comments = comments;
+	logMsg = "Application " + aRec.id + " for " + aRec.owner + ((isApprove) ? " approved by " : "  rejected by ") +  adminName  + " for \"" + aRec.desc + "\"" ;
+	
+	// If PRWS admin has rejected membership then PJYM membership will be auto rejected if applied. 
+	if ( (aRec.owner === OWNER.prws) && (aRec.approvalStatus[1].status === APPLICATIONSTATUS.pending) && !isApprove ) {
+		console.log("PJYM membership auto rejected");
+		// check if request for PJYM membership (status will be pending)
+		aRec.approvalStatus[1].status = APPLICATIONSTATUS.rejected;
+		aRec.approvalStatus[1].date = new Date();
+		aRec.approvalStatus[1].approvalMid = adminRec.mid;
+		aRec.approvalStatus[1].approvalName = getMemberName(adminRec, false);	
+		aRec.approvalStatus[1].comments = comments;
+		aRec.status = APPLICATIONSTATUS.rejected;
+		aRec.approvalDate = new Date();	// Special case of PRWS rejecting it. Then PJYM is also rejected
+		logMsg =  "Application " + aRec.id + " for PRWS and PJYM (auto) rejected by " +  adminName  + " for \"" + aRec.desc + "\"" ;
+		
+	}
+	
+	// find out the next pending application
+	for(idx=0; idx < aRec.approvalStatus.length; ++idx) {
+		if (aRec.approvalStatus[idx].status === APPLICATIONSTATUS.pending) break;
+	}	
+	console.log("Second", idx);
+	if (idx !== aRec.approvalStatus.length)
+		aRec.owner = aRec.approvalStatus[idx].owner;	
+	else
+		allDone = true;
+	
+	console.log("AllDone", allDone);
+	var hodRec = null;
+	var memberRec = null;
+	if (allDone) {
+		// If any one membership is approved then application is approved
+		var tmp = aRec.approvalStatus.filter(x => x.status === APPLICATIONSTATUS.approved);
+		isApprove = (tmp.length > 0);
+		/*
+			hid: Number,
+	mid: Number,		// not required. Order 0 (zero) in Member list are HOD 
+	gotra: String,
+	caste: String,
+	subCaste: String,
+	village: String,
+	resAddr: String,
+	resAddr1: String,
+	resAddr2: String,
+	resAddr3: String,
+	resAddr4: String,
+	resAddr5: String,
+	resAddr6: String,
+	indianResident: Boolean,
+	suburb: String,
+	city: String,
+	pinCode: Number,
+	division: String,
+	district: String,
+	state: String,
+	country: String,
+	resPhone1: String,
+	resPhone2: String,
+   applock: Boolean,
+   applockId: Number,
+	active:  Boolean
+		*/
+		if (isApprove) {
+			//Generate New HID
+			var brandNewHid = await getNewHodNumber();   
+			var brandNewMid = brandNewHid*FAMILYMF + 1;
+			var appData = JSON.parse(aRec.data);;
+			
+			// prepare HOD record
+			hodRec = new M_Hod({
+				hid: brandNewHid,
+				mid: brandNewMid,	
+				gotra: appData.gotra,
+				caste: appData.caste,
+				subCaste: appData.subCaste,
+				village: appData.village,
+				resAddr: "",
+				resAddr1: appData.addr1,
+				resAddr2: appData.addr2,
+				resAddr3: appData.addr3,
+				resAddr4: appData.addr4,
+				resAddr5: appData.addr5,
+				resAddr6: "",
+				indianResident: appData.indianResident,
+				suburb: appData.suburb,
+				city: appData.city,
+				pinCode: appData.pinCode,
+				division: "",
+				district: appData.district,
+				state: appData.state,
+				country: appData.country,
+				resPhone1: "",
+				resPhone2: "",
+				 applock: false,
+				 applockId: 0,
+				active:  true
+			});
+			
+			// prepare Member record
+			memberRec = new M_Member({
+				hid: brandNewHid,
+				order: 0,
+				mid: brandNewMid,
+				spouseMid: 0,
+				dateOfMarriage: new Date(1900, 1, 1),
+				title: appData.title,
+				lastName: appData.lastName,
+				firstName: appData.firstName,
+				middleName: appData.middleName,
+				alias: appData.alias,
+				relation: "Self",
+				gender: appData.gender,
+				dob: appData.dob,
+				bloodGroup: appData.bloodGroup,
+				emsStatus: appData.emsStatus,
+				education: "",
+				educationLevel: "",
+				educationCategory: "",
+				educationField: "",
+				occupation: "",
+				mobile: appData.persMobile1,
+				email: svrToDbText(appData.persEmail1),
+				officeName: "",
+				officeAddr: "",
+				officePhone: "",
+				mobile1: appData.persMobile2,
+				email1: svrToDbText(appData.persEmail2),
+				ceased: false,
+				ceasedDate: new Date(1900, 1, 1),
+				pjymMember: false,
+				humadMember: false,
+				prwsMember: false,
+				pmmMember: false			
+			});
+			console.log(hodRec);
+			console.log(appData);
+		}
+		aRec.status = isApprove ? APPLICATIONSTATUS.approved : APPLICATIONSTATUS.rejected;
+		aRec.owner = 	OWNER.prws;
+		aRec.approvalDate = new Date();
+		aRec.adminMid = adminRec.mid;
+		aRec.adminName = getMemberName(adminRec, false);
+		// If approved generate membership records
+		msg = "Application " + aRec.id + (isApprove ? APPLICATIONSTATUS.approved : APPLICATIONSTATUS.rejected);
+		sendok(res, {applicationRec: aRec, approved: isApprove, message: msg});
+	}
+	else {
+		msg = currOwner + ' membership ' + (isApprove ? APPLICATIONSTATUS.approved : APPLICATIONSTATUS.rejected) + " and forwarded to " + aRec.owner;
+		sendok(res, {applicationRec: aRec, approved: isApprove, message: msg});
+	}
+	await aRec.save();
+	
+	if (logMsg != '') {
+		// Now Log the action.	
+		let myLogRec = new M_PrwsLog();
+		myLogRec.date = new Date();
+		myLogRec.mid = 0;
+		myLogRec.name = aRec.name;
+		myLogRec.desc = logMsg;
+		myLogRec.isAdmin = true;  //isAdmin;
+		myLogRec.action = aRec.desc;
+		myLogRec.data = JSON.stringify(aRec);
+		myLogRec.referenceId = aRec.id;
+		myLogRec.status = true;
+		await myLogRec.save();
+	}
+	
+	if (logMsg1 != '') {
+		// Now Log the action.	
+		let myLogRec = new M_PrwsLog();
+		myLogRec.date = new Date();
+		myLogRec.mid = 0;
+		myLogRec.name = aRec.name;
+		myLogRec.desc = logMsg1;
+		myLogRec.isAdmin = true;  //isAdmin;
+		myLogRec.action = aRec.desc;
+		myLogRec.data = JSON.stringify(aRec);
+		myLogRec.referenceId = aRec.id;
+		myLogRec.status = true;
+		await myLogRec.save();
+	}
+
+	if (logMsg2 != '') {
+		// Now Log the action.	
+		let myLogRec = new M_PrwsLog();
+		myLogRec.date = new Date();
+		myLogRec.mid = 0;
+		myLogRec.name = aRec.name;
+		myLogRec.desc = logMsg2;
+		myLogRec.isAdmin = true;  //isAdmin;
+		myLogRec.action = aRec.desc;
+		myLogRec.data = JSON.stringify(aRec);
+		myLogRec.referenceId = aRec.id;
+		myLogRec.status = true;
+		await myLogRec.save();
+	}
+}
+
 
 router.get('/approve/:appId/:adminMid/:comments', async function (req, res) {
   setHeader(res);
@@ -303,8 +536,9 @@ router.get('/approve/:appId/:adminMid/:comments', async function (req, res) {
 	//console.log(appId, comments, adminMid);
 	let aRec = await M_Application.findOne({id: appId, status: {$ne: APPLICATIONSTATUS.deleted} });
 	if (!aRec) return senderr(res, 601, 'Application not found');
-	//console.log(aRec);
-  //console.log(aRec.desc);
+	if (aRec.desc === APPLICATIONTYPES.guestMembership) {
+		return handle_guest_approve_reject(res, true, aRec, adminMid, comments);		// handle guest application separately
+	}
 
 	var retObject = {status: false};
 	var adminRec = await memberGetByMidOne(Number(adminMid));	
@@ -541,6 +775,11 @@ router.get('/reject/:id/:adminMid/:comments', async function (req, res) {
 	var {id, adminMid,comments } = req.params;
 	//console.log(id, comments, adminMid);
 	let aRec = await M_Application.findOne({id: id, status: {$ne: APPLICATIONSTATUS.deleted}});
+	
+	if (aRec.desc === APPLICATIONTYPES.guestMembership) {
+		return handle_guest_approve_reject(res, false, aRec, adminMid, comments);		// handle guest application separately
+	}
+
 	var applData = JSON.parse(aRec.data);
 
 	// Admin Mid will be availbale since only admin can reject the application
@@ -680,7 +919,7 @@ router.get('/guestmembership/:editor_mid/:appData', async function (req, res) {
 
    console.log(editor_mid)
    var myAppData = JSON.parse(appData);
-   console.log(myAppData);
+   //console.log(myAppData);
    
 	//var myRec = await addApplication(0, editor_mid, appData, APPLICATIONTYPES.guestMembership, OWNER.prws, APPROVE_ERRORS.NONHUMAD.desc);	
   var myRec = await addApplication(0, editor_mid, appData, APPLICATIONTYPES.guestMembership, OWNER.prws);	

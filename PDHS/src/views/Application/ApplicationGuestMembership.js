@@ -42,7 +42,7 @@ import globalStyles from "assets/globalStyles";
 
 import VsButton from "CustomComponents/VsButton"; 
 import VsCancel from "CustomComponents/VsCancel";
-
+import VsRadio from "CustomComponents/VsRadio";
 
 import {
 	ADMIN, APPLICATIONTYPES, APPLICATIONSTATUS, SELECTSTYLE, 
@@ -57,6 +57,7 @@ import {
 	isMobile, getWindowDimensions, displayType, decrypt, encrypt,
 	vsDialog, showError, showSuccess, showInfo,
 	getMemberName,
+	getMembershipInfo,
 	dateString, disableFutureDt,
 	hasPRWSpermission, hasPJYMpermission, hasHumadpermission,
 	dateStringMMM, getAge,
@@ -68,6 +69,7 @@ import {
 
 
 export default function ApplicationGuestMembership() {
+	
 	const gClasses = globalStyles();
    
 	const myProps = JSON.parse(sessionStorage.getItem("application_appRec"))
@@ -87,23 +89,31 @@ export default function ApplicationGuestMembership() {
 	const [remarks, setRemarks] = useState("");
 	const [action, setAction] = useState("");	
 	const [stage, setStage] = useState("INITIAL");
-   const [prwsMem, setPrwsMem] = useState("nochange");
-
+  const [prwsMem, setPrwsMem] = useState("nochange");
+	 
+	const [membershipList, setMembershipList] = useState([]);
+	const [currMembership, setCurrMembership] = useState("-");
 	// show in accordion
 	const [expandedPanel, setExpandedPanel] = useState("");
 	const handleAccordionChange = (panel) => (event, isExpanded) => {
     setExpandedPanel(isExpanded ? panel : false);
     setRegisterStatus(0);
   };
-	
-function handleReapply() {
-   var tmp = JSON.parse(myProps.applicationRec.data);
-   if (isFamilyLock(tmp.hid)) return;
 
-   showInfo("Reapply selected");
-   return;
 
-}
+useEffect(() => {
+		
+	async function getMIInfo() {
+		if ([OWNER.humad, OWNER.pjym].includes(myProps.applicationRec.owner)) {
+			var tmp = await getMembershipInfo();
+			setMembershipList(tmp.filter(x => x.manch === myProps.applicationRec.owner));
+		}
+	}
+
+	getMIInfo();
+}, [])
+	 
+
 
 
 async function handleMemberAddEditSubmit() {
@@ -158,6 +168,11 @@ async function handleApplicationApprove() {
       );  
    }
 	 else if (myProps.applicationRec.owner === OWNER.pjym) {
+			// If membership category not selected than error
+			if (currMembership === "-") {
+				showError("PJYM membership category not selected");
+				return;
+			}
       // if dasha humad
       var msg = `Are you sure you want to approve Pratapgarh Jain Yuva Manch membership?`
       vsDialog("Approve PJYM membership", msg,
@@ -167,6 +182,12 @@ async function handleApplicationApprove() {
       );  
    }
 	 else if (myProps.applicationRec.owner === OWNER.humad) {
+			// If membership category not selected than error
+			if (currMembership === "-") {
+				showError("Humad membership category not selected");
+				return;
+			}
+			
       // if dasha humad
       var msg = `Are you sure you want to approve Humad Samaj membership?`
       vsDialog("Approve Humad Samaj membership", msg,
@@ -196,27 +217,50 @@ function handleRemarksDone() {
 
 
 async function  handleApplicationApproveConfirm(myRemarks) {
-   var finRem = myProps.applicationRec.owner + "ARUNSALGIA" + myRemarks;
+   var finRem = myProps.applicationRec.owner + "ARUNSALGIA" + currMembership + "ARUNSALGIA" + myRemarks;
 	try {
 		let myUrl = `${process.env.REACT_APP_AXIOS_BASEPATH}/apply/approve/${myProps.applicationRec.id}/${sessionStorage.getItem("mid")}/${finRem}`;
 		//console.log(myUrl);
 		let resp = await axios.get(myUrl);
 		var returnStatus = {
-			status: STATUS_INFO.SUCCESS, applicationRec: resp.data, 
-			msg: `Application approved by Admin`
+			status: (resp.data.approved) ? STATUS_INFO.SUCCESS : STATUS_INFO.ERROR,
+			applicationRec: resp.data.applicationRec, 
+			msg: resp.data.message
 		};
 		//showSuccess(`Application approved by Admin`);
 		sessionStorage.setItem("application_returnstatus", JSON.stringify(returnStatus));
 		setTab(process.env.REACT_APP_APPLICATION);	
 	} catch (e) {
 		//console.log(e);
-		showError(e.response.data);
+		console.log("reached here");
+		console.log(e.response);
+		console.log(e.response.data);
+		console.log(e.response.status);
+		if (e.response.status === 601) {  // That means it has been approved
+			var returnStatus = {
+				status: STATUS_INFO.SUCCESS, applicationRec: e.response.data, 
+				msg: e.response.data
+			};
+			sessionStorage.setItem("application_returnstatus", JSON.stringify(returnStatus));
+			setTab(process.env.REACT_APP_APPLICATION);	
+		}
+		else if (e.response.status === 602) {  // That means it has been rejected
+			var returnStatus = {
+				status: STATUS_INFO.ERROR, applicationRec: e.response.data, 
+				msg: e.response.data
+			};
+			sessionStorage.setItem("application_returnstatus", JSON.stringify(returnStatus));
+			setTab(process.env.REACT_APP_APPLICATION);	
+		}
+		else
+			showError(e.response.data);
 	}
 }
 
 async function  handleApplicationRejectConfirm(myRemarks) {
+	var finRem = myProps.applicationRec.owner + "ARUNSALGIA" + currMembership + "ARUNSALGIA" + myRemarks;
 	try {
-		let myUrl = `${process.env.REACT_APP_AXIOS_BASEPATH}/apply/reject/${myProps.applicationRec.id}/${sessionStorage.getItem("mid")}/${myRemarks}`;
+		let myUrl = `${process.env.REACT_APP_AXIOS_BASEPATH}/apply/reject/${myProps.applicationRec.id}/${sessionStorage.getItem("mid")}/${finRem}`;
 		let resp = await axios.get(myUrl);
 		var returnStatus = {
 			status: STATUS_INFO.ERROR, applicationRec: resp.data, 
@@ -265,12 +309,14 @@ return (
 		<br />
 		<DisplayApplicationNameValue name="PJYM Appl."  value={(myProps.applicationRec.approvalStatus[1].status === APPLICATIONSTATUS.pending) ? APPLICATIONSTATUS.pending : `${myProps.applicationRec.approvalStatus[1].status} by ${myProps.applicationRec.approvalStatus[1].approvalName}`}  />
 		<DisplayApplicationNameValue name="Date" value={dateStringMMM(myProps.applicationRec.approvalStatus[1].date)}  />
+		<DisplayApplicationNameValue name="Membership" value={myProps.applicationRec.approvalStatus[1].membership}  />
 		<DisplayApplicationNameValue name="Comments" value={myProps.applicationRec.approvalStatus[1].comments}  />
 		<br />
 		<Divider style={{ paddingTop: "2px", backgroundColor: 'black', padding: 'none' }} />
 		<br />
 		<DisplayApplicationNameValue name="Humad Appl." value={(myProps.applicationRec.approvalStatus[2].status === APPLICATIONSTATUS.pending) ? APPLICATIONSTATUS.pending : `${myProps.applicationRec.approvalStatus[2].status} by ${myProps.applicationRec.approvalStatus[2].approvalName}`}  />
 		<DisplayApplicationNameValue name="Date" value={dateStringMMM(myProps.applicationRec.approvalStatus[2].date)}  />
+		<DisplayApplicationNameValue name="Membership" value={myProps.applicationRec.approvalStatus[2].membership}  />
 		<DisplayApplicationNameValue name="Comments" value={myProps.applicationRec.approvalStatus[2].comments}  />
 		<br />
 	</Accordion>
@@ -309,15 +355,38 @@ return (
 		<DisplayApplicationNameValue name="Comments" value={myProps.applicationRec.approvalStatus[0].comments}  />
 		<br />
 		<Divider style={{ paddingTop: "2px", backgroundColor: 'black', padding: 'none' }} />
+		<br />
 		<DisplayApplicationNameValue name="Gotra" value={appData.gotra}  />
 		<DisplayApplicationNameValue name="Caste" value={caste_subcaste}  />
 		<DisplayApplicationNameValue name="Village" value={appData.village}   />
 		<DisplayApplicationNameValue name="City" value={`${appData.city} ${(appData.mmr) ? '- (MMR)' : ''} `}   />
 		<DisplayApplicationNameValue name="Country" value={appData.country}   />
 		<DisplayApplicationNameValue name="Applicant age" value={getAge(appData.dob)}  />
+		
 		<br />
 		</Accordion>
 		<br />
+		<Accordion expanded={expandedPanel === "PJYMCATEGORY"} onChange={handleAccordionChange("PJYMCATEGORY")}>
+		<Box align="right" className={(expandedPanel === "PJYMCATEGORY") ? gClasses.selectedAccordian : gClasses.normalAccordian} borderColor="black" borderRadius={7} border={1} >
+		<AccordionSummary aria-controls="panel1a-content" id="panel1a-header" expandIcon={<ExpandMoreIcon />}>
+			<Typography align="left" >{"PJYM membership"}</Typography>
+		</AccordionSummary>
+		</Box>
+		<br />
+		{membershipList.map( (u, index) => {
+		return (
+			<Grid key={"PJYMMEM"+index} className={gClasses.noPadding} container  alignItems="flex-start" >
+				<Grid item xs={2} sm={2} md={2} lg={2} >
+					<VsRadio checked={u.desc == currMembership} onClick={() => setCurrMembership(u.desc)}  />
+				</Grid>
+				<Grid style={{marginTop: "10px"}}  item xs={10} sm={10} md={8} lg={8} >
+				<Typography style={{marginLeft: "10px"}} className={gClasses.title}>{u.desc + (u.fees > 0 ? ` (fees: ${u.fees})` : '')}</Typography>
+				</Grid>	
+		</Grid>	
+		)})}
+		<br />
+	</Accordion>
+	<br />
 		</div>
 	}	
 	{(iHaveHumadPerm && (myProps.applicationRec.status === APPLICATIONSTATUS.pending) && myProps.applicationRec.owner === OWNER.humad) &&
@@ -339,6 +408,7 @@ return (
 		<DisplayApplicationNameValue name="PJYM Status" value={"Approved"}  />
 		<DisplayApplicationNameValue name="Approved By" value={myProps.applicationRec.approvalStatus[1].approvalName}  />
 		<DisplayApplicationNameValue name="Approved On" value={dateStringMMM(myProps.applicationRec.approvalStatus[1].date)}  />
+		<DisplayApplicationNameValue name="Membership" value={myProps.applicationRec.approvalStatus[1].membership}  />
 		<DisplayApplicationNameValue name="Comments" value={myProps.applicationRec.approvalStatus[1].comments}  />
 		<br />
 		<Divider style={{ paddingTop: "2px", backgroundColor: 'black', padding: 'none' }} />
@@ -347,7 +417,28 @@ return (
 		<DisplayApplicationNameValue name="Caste" value={caste_subcaste}  />
 		<DisplayApplicationNameValue name="Village" value={appData.village}   />
 		<br />
-		</Accordion>
+	</Accordion>
+		<br />
+		<Accordion expanded={expandedPanel === "HUMADCATEGORY"} onChange={handleAccordionChange("HUMADCATEGORY")}>
+		<Box align="right" className={(expandedPanel === "HUMADCATEGORY") ? gClasses.selectedAccordian : gClasses.normalAccordian} borderColor="black" borderRadius={7} border={1} >
+		<AccordionSummary aria-controls="panel1a-content" id="panel1a-header" expandIcon={<ExpandMoreIcon />}>
+			<Typography align="left" >{"Humad membership"}</Typography>
+		</AccordionSummary>
+		</Box>
+		<br />
+		{membershipList.map( (u, index) => {
+		return (
+			<Grid key={"HUMMEM"+index} className={gClasses.noPadding} container  alignItems="flex-start" >
+				<Grid item xs={2} sm={2} md={2} lg={2} >
+					<VsRadio checked={u.desc == currMembership} onClick={() => setCurrMembership(u.desc)}  />
+				</Grid>
+				<Grid style={{marginTop: "10px"}}  item xs={10} sm={10} md={8} lg={8} >
+				<Typography style={{marginLeft: "10px"}} className={gClasses.title}>{u.desc + (u.fees > 0 ? ` (fees: ${u.fees})` : '')}</Typography>
+				</Grid>	
+		</Grid>	
+		)})}
+		<br />
+	</Accordion>
 		<br />
 		</div>
 	}	
