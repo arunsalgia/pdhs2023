@@ -1179,11 +1179,6 @@ async function approve_editMember(aRec) {
 		if (tmp) return {status: false, error: APPROVE_ERRORS.DUPMOBILE};
 	}
 		
-	
-	
-	
-	return {status: false};
-	
 	// Update Name details
 	myRec.title = myData.memberRec.title;
 	myRec.firstName = myData.memberRec.firstName;
