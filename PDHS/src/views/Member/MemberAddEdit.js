@@ -127,7 +127,7 @@ export default function MemberAddEdit() {
 	const [emurAddr9, setEmurAddr9] = useState( ((myProps.mode != "ADD") || myProps.applicationRec) ? (myProps.memberRec.bloodGroup == '' ? 'NotKnown' : myProps.memberRec.bloodGroup) : "O+" );
 	const [emurAddr10, setEmurAddr10] = useState(((myProps.mode != "ADD") || myProps.applicationRec) ? myProps.memberRec.occupation : "");
 	const [emurAddr11, setEmurAddr11] = useState(((myProps.mode != "ADD") || myProps.applicationRec) ? myProps.memberRec.mobile : "");
-	const [emurAddr12, setEmurAddr12] = useState(((myProps.mode != "ADD") || myProps.applicationRec) ? myProps.memberRec.emsStatus : "");
+	const [emurAddr12, setEmurAddr12] = useState(((myProps.mode != "ADD") || myProps.applicationRec) ? myProps.memberRec.mobile1 : "");
 	const [emurAddr13, setEmurAddr13] = useState("");
 	// Office data
 	const [education, setEducation] = useState(((myProps.mode != "ADD") || myProps.applicationRec) ? myProps.memberRec.education : "");

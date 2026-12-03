@@ -123,6 +123,7 @@ async function handleReapply() {
 }
 */
 
+console.log(appData.memberRec);
 
 async function handleMemberAddEditSubmit() {
 	myProps.onReturn.call(this, {status: STATUS_INFO.ERROR, msg: `Error Add/Edit gotra`});
