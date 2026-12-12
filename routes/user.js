@@ -626,7 +626,7 @@ async function sendinfo_to_family(myHod, allMembers, sendInfoMail) {
 				var mySpouse = allMembers.find(x => x.mid === myMember.spouseMid);
 				if (!mySpouse) mySpouse = memberGetByMidOne(myMember.spouseMid);
 				memDetails += `Spouse     : ${getMemberName(mySpouse, true)}\n`;
-				memDetails += `Marr. Date : ${getDate(myMember.dob)}\n`;
+				memDetails += `Marr. Date : ${getDate(myMember.dateOfMarriage)}\n`;
 		}
 		else {
 				memDetails += `Spouse     :\n`;
