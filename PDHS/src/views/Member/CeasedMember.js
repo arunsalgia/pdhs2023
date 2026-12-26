@@ -100,8 +100,9 @@ export default function CeasedMember() {
 
 
 	useEffect(() => {
-      console.log(myProps);
-      console.log(myProps.applicationRec);
+		//console.log(myProps);
+		//console.log(myProps.applicationRec);
+		//console.log(`Member list: ${myProps.memberList.length}`);
 		let memRec = myProps.memberList.find(x => x.mid === myProps.selectedMid);
 		setCeasedName(getMemberName(memRec, false, false));
 		setHeader("Apply for ceased " + getMemberName(memRec, false, false) );
@@ -215,12 +216,13 @@ function handleStage2() {
 //}
 
 async function handleCeasedSubmit() {
+	//console.log(stage2Req);
 	var myInfo = {
 		hid:  myProps.memberList[0].hid,
 		ceasedMid: myProps.selectedMid,
 		ceasedName: ceasedName,
 		ceasedDate: emurDate1.toDate(),
-      onlyMember: !stage2Req,
+    onlyMember: (myProps.memberList.length == 1),
 		newHodMid: 0,
 		newHodName: "",
 		midList: [],
@@ -248,10 +250,8 @@ async function handleCeasedSubmit() {
 		myInfo.relationList = relation;
 	}
 	//console.log(myInfo);
-	//return;
 	
 	myInfo = encodeURIComponent(JSON.stringify(myInfo));
-	//${process.env.REACT_APP_AXIOS_BASEPATH}/apply/updategotra/${currentHod.mid}/${loginMid}/${tmp}`;
 	try {
  		// apply for both admin and member
 		let myUrl = `${process.env.REACT_APP_AXIOS_BASEPATH}/apply/ceased/${myProps.hodMid}/${sessionStorage.getItem("mid")}/${myInfo}`;
@@ -261,7 +261,7 @@ async function handleCeasedSubmit() {
 			data: resp.data,
 			msg: `Successfully applied for ${ceasedName} as ceased. Your application id ref. ${resp.data.id}`
 		};
-      sessionStorage.setItem(myProps.applicationRec ? "application_returnstatus" : "family_personal_returnstatus", JSON.stringify(returnStatus));
+    sessionStorage.setItem(myProps.applicationRec ? "application_returnstatus" : "family_personal_returnstatus", JSON.stringify(returnStatus));
 		//sessionStorage.setItem("family_personal_returnstatus", JSON.stringify(returnStatus));
 		sessionStorage.setItem("family_currentSelection", "Personal");
 		setTab(myProps.calledFrom);

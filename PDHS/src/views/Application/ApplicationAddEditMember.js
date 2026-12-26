@@ -206,6 +206,7 @@ function hasPersonalChanged() {
 	if (appData.oldMemberRec.mobile !== appData.memberRec.mobile) return true;
 	if (appData.oldMemberRec.mobile1 !== appData.memberRec.mobile1) return true;
 	if (appData.oldMemberRec.email !== appData.memberRec.email) return true;
+	if (appData.oldMemberRec.email1 !== appData.memberRec.email1) return true;
 	if (appData.oldMemberRec.gender !== appData.memberRec.gender) return true;
 	if (appData.oldMemberRec.dob !== appData.memberRec.dob) return true;
 	return false;
@@ -281,7 +282,8 @@ return (
 			<DisplayApplicationNameValue name="DOB" value={dateStringMMM(appData.oldMemberRec.dob)} style={{paddingTop: "5px" }}  />
 			<DisplayApplicationNameValue name={`Mobile 1`} value={appData.oldMemberRec.mobile} style={{paddingTop: "5px" }}  />
 			<DisplayApplicationNameValue name={`Mobile 2`} value={appData.oldMemberRec.mobile1} style={{paddingTop: "5px" }}  />
-			<DisplayApplicationNameValue name="Email" value={decrypt(appData.oldMemberRec.email)} style={{paddingTop: "5px" }}  />
+			<DisplayApplicationNameValue name="Email1" value={decrypt(appData.oldMemberRec.email)} style={{paddingTop: "5px" }}  />
+			<DisplayApplicationNameValue name="Email2" value={decrypt(appData.oldMemberRec.email1)} style={{paddingTop: "5px" }}  />
 			<br />
 			<Divider style={{ paddingBottom: "2px", backgroundColor: 'black', padding: 'none' }} />			
 			<DisplayApplicationName name={`${newTitlePrefix} Personal details`} value="" style={{paddingTop: "5px" }}  />
@@ -293,7 +295,8 @@ return (
 		<DisplayApplicationNameValue name="DOB" value={dateStringMMM(appData.memberRec.dob)} different={appData.oldMemberRec.dob != appData.memberRec.dob} style={{paddingTop: "5px" }}  />
 		<DisplayApplicationNameValue name={`Mobile 1`} value={appData.memberRec.mobile} different={appData.oldMemberRec.mobile != appData.memberRec.mobile} style={{paddingTop: "5px" }}  />
 		<DisplayApplicationNameValue name={`Mobile 2`} value={appData.memberRec.mobile1} different={appData.oldMemberRec.mobile1 != appData.memberRec.mobile1} style={{paddingTop: "5px" }}  />
-		<DisplayApplicationNameValue name="Email" value={decrypt(appData.memberRec.email)} different={appData.oldMemberRec.email != appData.memberRec.email} style={{paddingTop: "5px" }}  />
+		<DisplayApplicationNameValue name="Email1" value={decrypt(appData.memberRec.email)} different={appData.oldMemberRec.email != appData.memberRec.email} style={{paddingTop: "5px" }}  />
+		<DisplayApplicationNameValue name="Email2" value={decrypt(appData.memberRec.email1)} different={appData.oldMemberRec.email1 != appData.memberRec.email1} style={{paddingTop: "5px" }}  />
 		<br />
 	</Accordion>
 	}

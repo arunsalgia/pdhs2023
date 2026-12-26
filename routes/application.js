@@ -18,6 +18,8 @@ const {
 
 var router = express.Router();
 
+const BLANKEMAIL = encrypt('-');
+
 async function updateNewHidMidInHumad(oldMid, newHid, newMid) {
    var humadRecs = await M_Humad.find({mid: oldMid});
    for(var i=0; i<humadRecs.length; ++i) {
@@ -644,7 +646,15 @@ router.get('/approve/:appId/:adminMid/:comments', async function (req, res) {
 	
 	// send the mail to hod member
 	if (aRec.desc !== APPLICATIONTYPES.guestMembership) {
-		let memberRec = await memberGetByMidOne(aRec.hodMid);
+		var famHodMid = aRec.hodMid;
+		// Note that HOD might have changed if this is an application of HOD ceased.
+		// If ceased application for HOD is given then we have new HOD)
+		if (aRec.desc === APPLICATIONTYPES.memberCeased) {
+			var tmpData = JSON.parse(aRec.data);
+			if (tmpData.newHodMid != 0)
+				famHodMid = tmpData.newHodMid
+	  }
+		let memberRec = await memberGetByMidOne(famHodMid);
 		let justNow = new Date();
 		let memberEmail = dbdecrypt(memberRec.email);	
 		let htmlText = `<div>
@@ -658,12 +668,14 @@ router.get('/approve/:appId/:adminMid/:comments', async function (req, res) {
 			</div>`
 		 
 		//console.log(htmlText);
-		console.log(memberEmail);
+		//console.log(memberEmail);
 		let resp = await sendCricHtmlMail(memberEmail, PRWSMAILHEADER.applicationApproved, htmlText);
 	} 
 	
 	// clear lock
+	//console.log('HID NUMBER IS:',appData.hid);
 	if (appData.hid !== 0) {
+		//console.log('Calling to clear HID lock');
 		await clear_hod_applock(appData.hid);
    // Required for marriage application
    if (appData.spouseMemberRec)
@@ -1157,27 +1169,48 @@ async function approve_editMember(aRec) {
 	
 	var myRec = await memberGetByMidOne(myData.oldMemberRec.mid);
 	if (!myRec) return {status: false};
-  console.log(myData);
+	//console.log(myData);
 	
-	// First check if member email has changed. If yes then check for duplicate
-	if (myData.memberRec.email != myData.oldMemberRec.email) {
-		tmp = await memberGetByEmailOne(decrypt(myData.memberRec.email));
-		if (tmp) return {status: false, error: APPROVE_ERRORS.DUPEMAIL};
-	}
-	console.log(`email ${decrypt(myData.memberRec.email)} validated. Not duplicate `);
-	
-	// Now check for duplicate mobile. Also check if both the mobile numbers are not same 
-	if ((myData.memberRec.mobile == myData.memberRec.mobile1) && (myData.memberRec.mobile != '')) {
+	if ((myData.memberRec.mobile === myData.memberRec.mobile1) && (myData.memberRec.mobile != '')) {
 		return {status: false, error: APPROVE_ERRORS.DUPMOBILE};
 	}
-	if ((myData.memberRec.mobile != myData.oldMemberRec.mobile) && (myData.memberRec.mobile != '')) {
+	if ((myData.memberRec.email === myData.memberRec.email1) && (myData.memberRec.email != BLANKEMAIL)) {
+		return {status: false, error: APPROVE_ERRORS.DUPEMAIL};
+	}
+
+	// Check for duplicate mobile number. Only if this is new mobile number
+	var myOriginalMobs = [];
+	if (myData.oldMemberRec.mobile != '') myOriginalMobs.concat(myData.oldMemberRec.mobile);
+	if (myData.oldMemberRec.mobile1 != '') myOriginalMobs.concat(myData.oldMemberRec.mobile1);
+
+	if ( (myData.memberRec.mobile != '') && ! myOriginalMobs.includes(myData.memberRec.mobile) ) {
 		tmp = await memberGetByMobileOne(myData.memberRec.mobile);
 		if (tmp) return {status: false, error: APPROVE_ERRORS.DUPMOBILE};
-	}
-	if ((myData.memberRec.mobile1 != myData.oldMemberRec.mobile1) && (myData.memberRec.mobile1 != '')) {
+	}	
+
+	if ( (myData.memberRec.mobile1 != '') && ! myOriginalMobs.includes(myData.memberRec.mobile1) ) {
 		tmp = await memberGetByMobileOne(myData.memberRec.mobile1);
 		if (tmp) return {status: false, error: APPROVE_ERRORS.DUPMOBILE};
-	}
+	}	
+	console.log("Mobile not duplicate");
+
+	// Check for duplicate email address. Only if this is new email address
+	var myOriginalEmails = [];
+	if (myData.oldMemberRec.email != BLANKEMAIL) myOriginalEmails.concat(myData.oldMemberRec.email);
+	if (myData.oldMemberRec.email1 != BLANKEMAIL) myOriginalEmails.concat(myData.oldMemberRec.email1);
+	
+	if ( (myData.memberRec.email != BLANKEMAIL) && !myOriginalEmails.inludes(myData.memberRec.email) ) {
+		tmp = await memberGetByEmailOne(decrypt(myData.memberRec.email));
+		if (tmp) return {status: false, error: APPROVE_ERRORS.DUPEMAIL};
+	}	
+	
+	if ( (myData.memberRec.email1 != BLANKEMAIL) && !myOriginalEmails.inludes(myData.memberRec.email1) ) {
+		tmp = await memberGetByEmailOne(decrypt(myData.memberRec.email1));
+		if (tmp) return {status: false, error: APPROVE_ERRORS.DUPEMAIL};
+	}	
+	console.log("Email not duplicate");
+	//return {status: false, error: APPROVE_ERRORS.GENERIC};
+	
 		
 	// Update Name details
 	myRec.title = myData.memberRec.title;
@@ -1196,6 +1229,7 @@ async function approve_editMember(aRec) {
 	myRec.mobile = myData.memberRec.mobile;
 	myRec.mobile1 = myData.memberRec.mobile1;
 	myRec.email = svrToDbText(myData.memberRec.email);
+	myRec.email1 = svrToDbText(myData.memberRec.email1);
    
 	// Office details
 	myRec.occupation = myData.memberRec.occupation;
@@ -1207,7 +1241,7 @@ async function approve_editMember(aRec) {
 	await memberUpdateOne(myRec);
 	return {status: true, record: myRec};
 }
-
+ 
 
 async function approve_unMarriage(aRec) {
 	var myData = JSON.parse(aRec.data);
@@ -1370,12 +1404,13 @@ async function approve_editGotra(appRec, prwsMem) {
 async function approve_memberCeased(aRec) {	
 	var myData = JSON.parse(aRec.data);
 
+	//console.log(myData);
 	// Get all the members of the family
 	var allMembers = await memberGetByHidMany(myData.hid);
 
 	// ceased record and other member record
 	var ceasedRec = allMembers.find(x => x.mid === myData.ceasedMid);
-   //console.log(ceasedRec);
+  //console.log(ceasedRec);
 
 	var otherMembers = _.sortBy(allMembers.filter(x => x.mid !== myData.ceasedMid), 'order');
 	// if new Hod, then bring it to the top
@@ -1383,17 +1418,19 @@ async function approve_memberCeased(aRec) {
 		var tmp = otherMembers.find(x => x.mid === myData.newHodMid);
 		otherMembers = [tmp].concat(otherMembers.filter(x => x.mid !== myData.newHodMid));
 	}
-	
+	//console.log(otherMembers);
+	//return {status: false, record: null};
+
 	// first ceasedRec Update
 	ceasedRec.ceased = true;
-   ceasedRec.humadMember = false;
-   ceasedRec.pjymMember = false;
-   ceasedRec.prwsMember = false;
-
+	ceasedRec.humadMember = false;
+	ceasedRec.pjymMember = false;
+	ceasedRec.prwsMember = false;
+ 
 	
-   // Update Humad and Pjym record if required
-   await setHumadMemberActiveflag(ceasedRec.mid, false);
-   await setPjymMemberActiveflag(ceasedRec.mid, false);
+	// Update Humad and Pjym record if required
+  await setHumadMemberActiveflag(ceasedRec.mid, false);
+  await setPjymMemberActiveflag(ceasedRec.mid, false);
    
 	// Now set the relation. HOd is always "Self"
 	for (var i = 0; i<myData.midList.length; ++i) {
@@ -1418,8 +1455,8 @@ async function approve_memberCeased(aRec) {
 		otherMembers[i].order = i;
 	}
 	
-	await memberUpdateOne(ceasedRec);
 	// update all members data
+	await memberUpdateOne(ceasedRec);
 	await memberUpdateMany(otherMembers);
 	
 	// If new hod then update HOD record
@@ -1428,12 +1465,13 @@ async function approve_memberCeased(aRec) {
 		hodRec.mid = myData.newHodMid;
 		await hodRec.save();
 	}
-   if (myData.onlyMember) {
-      // No other member in family. Mark HOD as non active
-      var hodRec = await M_Hod.findOne({hid: myData.hid});
-		hodRec.active = false;
-		await hodRec.save();
-   }
+
+if (myData.onlyMember) {
+	// No other member in family. Mark HOD as non active
+	var hodRec = await M_Hod.findOne({hid: myData.hid});
+	hodRec.active = false;
+	await hodRec.save();
+}
 	// All done
 
 	return {status: true, record: ceasedRec};

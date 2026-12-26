@@ -254,6 +254,7 @@ async function check_hod_applock(hid) {
 async function update_hod_applock(hid, newLockstate) {
   //console.log(hid, newLockstate);
   var hodRec = await M_Hod.findOne({hid: hid});
+	console.log("HIDREC:", hodRec);
   if (hodRec) {
      hodRec.applockId = newLockstate;  
      await hodRec.save();

@@ -638,6 +638,7 @@ APPLICATIONTYPES = {
 
 APPROVE_ERRORS = {
    HODLOCK:       {code: 600,    desc: "Application already pending for this family"},
+   GENERIC:       {code: 601,    desc: "Generic error"},
    ERROR601:      {code: 601,    desc: "Generic error"},
    ERROR602:      {code: 602,    desc: "Generic error"},
    ERROR603:      {code: 603,    desc: "Generic error"},
@@ -645,6 +646,7 @@ APPROVE_ERRORS = {
    NOMEMRECORD:   {code: 605,    desc: "Member record not found"},
    DUPENTRY:      {code: 606,    desc: "Duplicate entry"},
    NOTADMIN:      {code: 607,    desc: "Not admin"},
+   
    
 	 DUPEMAIL:      {code: 621,    desc: "Duplicate email"},
    DUPMOBILE:     {code: 622,    desc: "Duplicate mobile"},
